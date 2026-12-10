@@ -7,12 +7,14 @@ import '../theme/app_colors.dart';
 
 class ControlesMapa extends StatelessWidget {
   final VoidCallback onCentrarUbicacion;
+  final VoidCallback? onAbrirLugares;
   final MapController mapController;
   final List<Usuario> usuarios;
 
   const ControlesMapa({
     super.key,
     required this.onCentrarUbicacion,
+    this.onAbrirLugares,
     required this.mapController,
     this.usuarios = const [],
   });
@@ -98,18 +100,11 @@ class ControlesMapa extends StatelessWidget {
                       ),
                     ),
                   if (usuariosConUbicacion.isNotEmpty) const SizedBox(width: 2),
-                  InkWell(
-                    onTap: () {},
-                    borderRadius: BorderRadius.circular(16),
-                    child: const CircleAvatar(
-                      radius: 16,
-                      backgroundColor: AppColors.fondoClaro,
-                      child: Icon(
-                        Icons.add,
-                        size: 18,
-                        color: AppColors.textoClaro,
-                      ),
-                    ),
+                  IconButton(
+                    tooltip: 'Lugares vigilados',
+                    onPressed: onAbrirLugares,
+                    color: AppColors.textoClaro,
+                    icon: const Icon(Icons.bookmark_border),
                   ),
                 ],
               ),

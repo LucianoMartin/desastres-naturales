@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/alerta.dart';
+import '../models/lugar_vigilado.dart';
 import '../models/usuario.dart';
 import '../theme/app_colors.dart';
 
@@ -13,6 +14,9 @@ class MapaAlertas extends StatefulWidget {
   final LatLng? miUbicacion;
   final Usuario perfil;
   final List<Usuario> otrosUsuarios;
+  final List<LugarVigilado> lugares;
+  final Set<LugarVigilado> afectados;
+  final ValueChanged<LugarVigilado>? onTocarLugarAfectado;
 
   const MapaAlertas({
     super.key,
@@ -21,6 +25,9 @@ class MapaAlertas extends StatefulWidget {
     required this.miUbicacion,
     required this.perfil,
     this.otrosUsuarios = const [],
+    this.lugares = const [],
+    this.afectados = const {},
+    this.onTocarLugarAfectado,
   });
 
   @override
@@ -69,11 +76,7 @@ class _MapaAlertasState extends State<MapaAlertas>
         shape: BoxShape.circle,
         border: Border.all(color: borderColor, width: borderWidth),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black38,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 2)),
         ],
       ),
       child: tieneUrlValida
@@ -218,6 +221,30 @@ class _MapaAlertasState extends State<MapaAlertas>
         MarkerLayer(markers: _crearMarcadoresAlertas()),
 
         MarkerLayer(markers: _crearMarcadoresUsuarios()),
+        MarkerLayer(
+          markers: [
+            for (final lugar in widget.lugares)
+              Marker(
+                point: lugar.ubicacion,
+                child: Tooltip(
+                  message: lugar.nombre,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.afectados.contains(lugar)
+                        ? () => widget.onTocarLugarAfectado?.call(lugar)
+                        : null,
+                    child: Icon(
+                      Icons.location_pin,
+                      size: 34,
+                      color: widget.afectados.contains(lugar)
+                          ? AppColors.colorApp
+                          : AppColors.contenedorAzul,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -15,7 +15,9 @@ import '../widgets/resumen_riesgo_perfil.dart';
 class PerfilScreen extends StatefulWidget {
   final Usuario perfil;
 
-  const PerfilScreen({super.key, required this.perfil});
+  final VoidCallback? onAbrirLugares;
+
+  const PerfilScreen({super.key, required this.perfil, this.onAbrirLugares});
 
   @override
   State<PerfilScreen> createState() => _PerfilScreenState();
@@ -271,7 +273,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       '${perfil.fechaRegistro!.minute.toString().padLeft(2, '0')} hs'
                 : 'Fecha de registro desconocida',
           ),
-          
+
           ElementoDato(
             icono: Icons.shield_outlined,
             titulo: 'Tipo de cuenta',
@@ -338,6 +340,18 @@ class _PerfilScreenState extends State<PerfilScreen> {
                           _construirIdentidad(perfilActual),
                           const SizedBox(height: 24),
                           const ResumenRiesgoPerfil(),
+                          if (widget.onAbrirLugares != null) ...[
+                            const SizedBox(height: 16),
+                            Material(
+                              color: AppColors.fondoNormal,
+                              borderRadius: BorderRadius.circular(16),
+                              child: _construirAccionFoto(
+                                icono: Icons.bookmark_border,
+                                titulo: 'Lugares vigilados',
+                                onTap: widget.onAbrirLugares!,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           const Padding(
                             padding: EdgeInsets.only(left: 4, bottom: 12),

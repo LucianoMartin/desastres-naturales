@@ -10,11 +10,14 @@ import '../models/alerta.dart';
 import '../models/usuario.dart';
 import '../services/alerta_service.dart';
 import '../services/location_service.dart';
+import '../services/lugares_vigilados_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/banner_alertas.dart';
+import '../widgets/botones/boton.dart';
 import '../widgets/controles_mapa.dart';
 import '../widgets/mapa_alertas.dart';
 import 'perfil_screen.dart';
+import 'lugares_vigilados_screen.dart';
 import '../services/notificacion_service.dart';
 import '../widgets/boton_activar_alertas.dart';
 
@@ -35,7 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final AlertaService _alertaService = AlertaService();
   final LocationService _locationService = LocationService();
 
-  late final Stream<List<Alerta>> _alertasStream;
+  late final LugaresVigiladosService _lugares;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _usuariosStream;
 
   LatLng? _miUbicacion;
@@ -43,11 +46,63 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _alertasStream = _alertaService.obtenerAlertas();
+    _lugares = LugaresVigiladosService(
+      widget.perfil.uid,
+      _alertaService.obtenerAlertas(),
+    );
     _usuariosStream = FirebaseFirestore.instance
         .collection('usuarios')
         .snapshots();
     _obtenerUbicacionInicial();
+  }
+
+  @override
+  void dispose() {
+    _lugares.dispose();
+    super.dispose();
+  }
+
+  Future<void> _abrirLugares({LatLng? centro}) async {
+    final ubicacion = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (context) => LugaresVigiladosScreen(
+          servicio: _lugares,
+          centroInicial: centro ?? _miUbicacion,
+          onVerMapa: (punto) => Navigator.pop(context, punto),
+        ),
+      ),
+    );
+    if (mounted && ubicacion != null) _abrirMapaEn(ubicacion, 15);
+  }
+
+  Future<void> _mostrarResumenLugares() async {
+    final abrir = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.fondoNormal,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            children: [
+              Text(
+                'Lugares vigilados',
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: AppColors.textoMasClaro),
+              ),
+              Expanded(child: ListaLugaresVigilados(servicio: _lugares)),
+              Boton(
+                texto: 'Ver y administrar lugares',
+                onPressed: () => Navigator.pop(context, true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && abrir == true) await _abrirLugares();
   }
 
   Future<void> _obtenerUbicacionInicial() async {
@@ -153,31 +208,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       body: tabs[_selectedIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.fondoNormal,
-        selectedItemColor: AppColors.contenedorRojo,
-        unselectedItemColor: AppColors.textoOscuro,
-        selectedFontSize: 14,
-        unselectedFontSize: 12,
-        iconSize: 26,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.map), label: 'Mapa'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications),
-            label: 'Alertas',
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListenableBuilder(
+            listenable: _lugares,
+            builder: (context, _) {
+              final afectados = _lugares.afectados;
+              if (afectados.isEmpty) return const SizedBox.shrink();
+              return Material(
+                color: AppColors.contenedorRojo,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.warning_amber,
+                    color: AppColors.textoMasClaro,
+                  ),
+                  title: Text(
+                    afectados.length == 1
+                        ? '${afectados.first.nombre}: alerta activa'
+                        : '${afectados.length} lugares vigilados con alertas',
+                    style: const TextStyle(color: AppColors.textoMasClaro),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textoClaro,
+                  ),
+                  onTap: _abrirLugares,
+                ),
+              );
+            },
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.access_time),
-            label: 'Historial',
+          BottomNavigationBar(
+            currentIndex: _selectedIndex,
+            onTap: (index) {
+              setState(() {
+                _selectedIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: AppColors.fondoNormal,
+            selectedItemColor: AppColors.contenedorRojo,
+            unselectedItemColor: AppColors.textoOscuro,
+            selectedFontSize: 14,
+            unselectedFontSize: 12,
+            iconSize: 26,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.map), label: 'Mapa'),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.notifications),
+                label: 'Alertas',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.access_time),
+                label: 'Historial',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person),
+                label: 'Perfil',
+              ),
+            ],
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Perfil'),
         ],
       ),
     );
@@ -187,10 +279,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final String uidActual =
         FirebaseAuth.instance.currentUser?.uid ?? widget.perfil.uid;
 
-    return StreamBuilder<List<Alerta>>(
-      stream: _alertasStream,
-      builder: (context, alertasSnapshot) {
-        final List<Alerta> alertas = alertasSnapshot.data ?? [];
+    return ListenableBuilder(
+      listenable: _lugares,
+      builder: (context, _) {
+        final List<Alerta> alertas = _lugares.alertas;
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _usuariosStream,
@@ -226,12 +318,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   miUbicacion: _miUbicacion,
                   perfil: perfilActual,
                   otrosUsuarios: otrosUsuarios,
+                  lugares: _lugares.lugares,
+                  afectados: _lugares.afectados,
+                  onTocarLugarAfectado: (lugar) => mostrarAlertasDelLugar(
+                    context,
+                    _lugares,
+                    lugar,
+                    onAbrirMapa: _abrirMapaEn,
+                  ),
                 ),
 
                 BannerAlertas(alertas: alertas, miUbicacion: _miUbicacion),
 
                 ControlesMapa(
                   onCentrarUbicacion: _centrarMapa,
+                  onAbrirLugares: () =>
+                      _abrirLugares(centro: _mapController.camera.center),
                   mapController: _mapController,
                   usuarios: otrosUsuarios,
                 ),
@@ -259,6 +361,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildProfileTab() {
-    return PerfilScreen(perfil: widget.perfil);
+    return PerfilScreen(
+      perfil: widget.perfil,
+      onAbrirLugares: _mostrarResumenLugares,
+    );
   }
 }
