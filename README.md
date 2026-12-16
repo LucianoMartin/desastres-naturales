@@ -24,7 +24,7 @@ El objetivo de este proyecto es desarrollar una aplicación móvil que permita i
 
 8. Esperar a que finalice la descarga y seleccionar Add SDK to `PATH`.
 
-9. Cerrrar Visual Studio Code.
+9. Cerrar Visual Studio Code.
 
 10. Abrir Visual Studio Code en la carpeta de origen.
 
@@ -49,4 +49,3 @@ El objetivo de este proyecto es desarrollar una aplicación móvil que permita i
 - Cloud Firestore: almacenamiento y consulta de datos, si corresponde a la configuración del proyecto.
 
 - OpenStreetMap / flutter_map: visualización de mapas, según la implementación actual.
-
